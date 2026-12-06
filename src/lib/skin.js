@@ -70,6 +70,7 @@ const GRADE = {
     'Ω': ['linear-gradient(135deg, #ff9a9a, #ffd75a 30%, #9ef0a8 55%, #7fd8ff 75%, #c39bff)', '#6b4bb8'],
 };
 export const GRADE_ORDER = ['Ω', 'S', 'A', 'B', 'C', 'D', 'E'];
+export const gradeInk = (letter) => (GRADE[letter] ?? GRADE.E)[1];
 export const gradeStyle = (letter) => {
     const [bg, ink] = GRADE[letter] ?? GRADE.E;
     const outline = ['-1.5px -1.5px', '1.5px -1.5px', '-1.5px 1.5px', '1.5px 1.5px', '0 2px']
