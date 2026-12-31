@@ -16,12 +16,13 @@ The composite key is (entryId, difficulty, player) -- the UNIQUE index
 `scoreEntry` on the `scores` table. On a collision with an existing row:
 
   * status  : keep the HIGHEST of the two, ranked  Clear < Full Combo < Perfect.
-  * the rest: if the incoming score is strictly higher than the stored score,
+  * the rest: if the incoming play has a higher List Points share than the stored one,
               replace  score, grade, goodCount, okCount, badCount, videoLink, imageLink
               with the incoming play's values; otherwise keep the stored ones.
+              On an equal share, the higher score wins.
 
 These two rules are applied independently (a status upgrade can happen even
-when the score is not replaced, and vice-versa) -- exactly as specified.
+when the rest is not replaced, and vice-versa).
 
 Usage:
     python scripts/add_hof_plays.py plays.tsv
@@ -46,11 +47,14 @@ from datetime import datetime
 # Lowest -> highest. Extend here if new statuses are ever introduced.
 STATUS_RANK = {"Clear": 0, "Full Combo": 1, "Perfect": 2}
 
+# same formula as scoreToListPointsRatio in src/lib/hof.js
+STATUS_LP = {"Clear": 0.7, "Full Combo": 0.9, "Perfect": 1.0}
+
 # scores columns, in TSV order (scoreId is auto-increment, not supplied).
 COLUMNS = ["entryId", "difficulty", "player", "status", "score", "grade",
            "goodCount", "okCount", "badCount", "videoLink", "imageLink"]
 INT_COLUMNS = {"difficulty", "score", "goodCount", "okCount", "badCount"}
-# Fields that get replaced together when the incoming score is higher.
+# Fields that get replaced together when the incoming play wins.
 SCORE_FIELDS = ["score", "grade", "goodCount", "okCount", "badCount",
                 "videoLink", "imageLink"]
 
@@ -100,20 +104,30 @@ def parse_row(line, lineno):
     return row
 
 
+def lp_share(play):
+    """A play's share (0-1) of its chart's max List Points."""
+    good, ok, bad = play["goodCount"], play["okCount"], play["badCount"]
+    total = float(good + ok + bad)
+    if total <= 0:
+        return 0.0
+    accuracy = (good + ok * 0.5) / total
+    return accuracy ** 6 * (1 - bad / total) ** 18 * STATUS_LP.get(play["status"], 0)
+
+
 def merge_existing(existing, row):
-    """Given a stored (status, score) and an incoming row, build the UPDATE.
+    """Given a stored row and an incoming row, build the UPDATE.
 
     Returns a list of (column, new_value) pairs to write, or [] if nothing
     changes."""
-    cur_status, cur_score = existing["status"], existing["score"]
+    cur_status = existing["status"]
     changes = []
 
-    # Rule 1: keep the highest status (independent of score).
+    # Rule 1: keep the highest status (independent of rule 2).
     if STATUS_RANK.get(row["status"], -1) > STATUS_RANK.get(cur_status, -1):
         changes.append(("status", row["status"]))
 
-    # Rule 2: replace the score-related fields only if the incoming score wins.
-    if row["score"] > cur_score:
+    # Rule 2: replace the score-related fields on a higher LP share, then score.
+    if (lp_share(row), row["score"]) > (lp_share(existing), existing["score"]):
         for col in SCORE_FIELDS:
             changes.append((col, row[col]))
 
@@ -179,7 +193,7 @@ def main(argv=None):
                 unknown_entry.add(row["entryId"])
 
             existing = cur.execute(
-                "SELECT scoreId, status, score FROM scores "
+                "SELECT scoreId, status, score, goodCount, okCount, badCount FROM scores "
                 "WHERE entryId=? AND difficulty=? AND player=?",
                 (row["entryId"], row["difficulty"], row["player"]),
             ).fetchone()
