@@ -119,6 +119,18 @@ export const GENRES = [
         inSonglist:  true,
     },
     {
+        folder:      '09 OpenTaiko Chapter IX',
+        css:         'ch9',
+        label:       'Chapter IX',
+        btnLabel:    'OpenTaiko Chapter IX',
+        bg:          '#1f0538',
+        text:        'white',
+        btnPrimary:  '#3a1263',
+        accent:      '#1f0538',
+        overlay:     'rgba(31,5,56,0.75)',
+        inSonglist:  true,
+    },
+    {
         folder:      "C10 Deceiver's Defiances",
         css:         'deceiver',
         label:       "Deceiver's Defiances",

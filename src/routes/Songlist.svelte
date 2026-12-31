@@ -7,7 +7,7 @@
     import { localizedTitle, localizedSubtitle } from "../lib/localize.js";
     import { fetchSoundtrack, hideForLocale } from "../lib/soundtrack.js";
 
-    let activeCss = 'ch7';
+    let activeCss = 'ch9';
     let Fetching = true;
     let SongsInfo = [];
 
